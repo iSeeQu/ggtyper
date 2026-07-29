@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GGtyper - Schweizerdeutsch Tastaturtest</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Supabase Datenbank-Bibliothek -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-color: #111314;
+      --card-bg: #1a1d1e;
+      --main-color: #45b5aa;
+      --sub-color: #4c5255;
+      --sub-alt-color: #1d2122;
+      --text-color: #6c757d;
+      --text-active: #d1d0c5;
+      --text-correct: #d1d0c5;
+      --text-error: #ca4754;
+      --font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--sub-color);
+      font-family: var(--font-family);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 15px;
+      transition: all 0.3s ease;
+    }
+
+    .wrapper {
+      width: 100%;
+      max-width: 1000px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      flex-grow: 1;
+      justify-content: center;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+      transition: opacity 0.3s ease;
+      width: 100%;
+    }
+
+    .logo {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text-active);
+      letter-spacing: -0.5px;
+      text-align: center;
+    }
+
+    .logo span {
+      color: var(--main-color);
+    }
+
+    .nav-config {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: var(--sub-alt-color);
+      padding: 8px 16px;
+      border-radius: 8px;
+      gap: 12px;
+      align-items: center;
+      font-size: 0.85rem;
+      max-width: 100%;
+    }
+
+    .config-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .config-btn {
+      background: none;
+      border: none;
+      color: var(--sub-color);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .config-btn:hover, .config-btn.active {
+      color: var(--main-color);
+    }
+
+    .divider {
+      width: 2px;
+      height: 14px;
+      background: var(--sub-color);
+      opacity: 0.3;
+    }
+
+    .speech-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .speech-toggle input {
+      accent-color: var(--main-color);
+    }
+
+    .progress-container {
+      width: 100%;
+      height: 4px;
+      background-color: var(--sub-alt-color);
+      border-radius: 2px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 100%;
+      background-color: var(--main-color);
+      transition: width 0.1s linear;
+    }
+
+    .words-wrapper {
+      position: relative;
+      font-size: 1.3rem;
+      line-height: 2.2rem;
+      height: 160px;
+      overflow: hidden;
+      user-select: none;
+      margin: 10px 0;
+      scroll-behavior: smooth;
+    }
+
+    .words-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6em;
+      justify-content: flex-start;
+      transition: justify-content 0.2s ease;
+    }
+
+    .words-box.is-centered {
+      justify-content: center;
+    }
+
+    .word {
+      display: inline-flex;
+      position: relative;
+      color: var(--text-color);
+      font-family: var(--font-family);
+      font-weight: 400;
+    }
+
+    .letter {
+      transition: color 0.15s ease;
+    }
+
+    .letter.correct { color: var(--text-correct); }
+    .letter.incorrect { color: var(--text-error); }
+
+    #caret {
+      position: absolute;
+      width: 6px;
+      height: 1.5rem;
+      background-color: var(--main-color);
+      border-radius: 2px;
+      transition: left 0.1s ease, top 0.1s ease;
+      animation: blink 1s infinite;
+      z-index: 10;
+      display: none;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    #input-field {
+      opacity: 0;
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .tacho-container {
+      height: 80px;
+      width: 100%;
+      opacity: 0.3;
+      transition: opacity 0.3s ease;
+    }
+
+    .tacho-container:hover {
+      opacity: 0.8;
+    }
+
+    .tab-btn-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-top: 10px;
+      transition: opacity 0.3s ease;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--main-color);
+      border: 2px solid var(--main-color);
+      padding: 8px 24px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 10px rgba(69, 181, 170, 0.1);
+    }
+
+    .tab-btn:hover {
+      background: var(--main-color);
+      color: var(--bg-color);
+      box-shadow: 0 0 15px rgba(69, 181, 170, 0.4);
+    }
+
+    .result-screen {
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+      animation: fadeIn 0.4s ease forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-header {
+      display: flex;
+      gap: 40px;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .big-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .big-stat .label {
+      font-size: 1rem;
+      color: var(--sub-color);
+    }
+
+    .big-stat .value {
+      font-size: 4rem;
+      color: var(--main-color);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .result-chart-box {
+      height: 200px;
+      width: 100%;
+      background: var(--sub-alt-color);
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    .save-form {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .save-form input {
+      background: var(--sub-alt-color);
+      border: 1px solid var(--sub-color);
+      padding: 10px 15px;
+      border-radius: 6px;
+      color: var(--text-active);
+      font-family: inherit;
+      outline: none;
+      width: 250px;
+      max-width: 100%;
+    }
+
+    .save-form button {
+      background: var(--main-color);
+      color: var(--bg-color);
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .leaderboard-box {
+      margin-top: 20px;
+      transition: opacity 0.3s ease;
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .leaderboard-box h3 {
+      font-size: 1rem;
+      color: var(--sub-color);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .leaderboard-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .leaderboard-table th, .leaderboard-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--sub-alt-color);
+    }
+
+    .leaderboard-table th {
+      color: var(--sub-color);
+      font-weight: 500;
+    }
+
+    .leaderboard-table td {
+      color: var(--text-active);
+    }
+
+    .tag-highlight {
+      color: var(--main-color);
+      font-weight: 500;
+    }
+
+    @media (max-width: 600px) {
+      .nav-config {
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+      }
+
+      .divider {
+        display: none;
+      }
+
+      .words-wrapper {
+        font-size: 1.1rem;
+        line-height: 2rem;
+      }
+    }
+
+    body.is-typing .leaderboard-box {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.is-typing .progress-container {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header id="header">
+    <div class="logo">
+      GG<span>typer</span>
+    </div>
+    
+    <div class="nav-config">
+      <label class="speech-toggle" title="Vorgelesen bekommen">
+        <input type="checkbox" id="speech-enable">
+        <span>Vorlesen (1s)</span>
+      </label>
+
+      <div class="divider"></div>
+
+      <div class="config-group">
+        <button class="config-btn active" id="btn-ch" onclick="setLanguage('ch')">schwiizerdütsch</button>
+        <button class="config-btn" id="btn-de" onclick="setLanguage('de')">deutsch (CH)</button>
+        <button class="config-btn" id="btn-single" onclick="setLanguage('single')">chuchichäschtli</button>
+      </div>
+
+      <div class="divider" id="time-divider"></div>
+
+      <div class="config-group" id="time-group">
+        <button class="config-btn active" id="btn-time-30" onclick="setTimeMode(30)">30s</button>
+        <button class="config-btn" id="btn-time-60" onclick="setTimeMode(60)">60s</button>
+        <button class="config-btn" id="btn-time-90" onclick="setTimeMode(90)">90s</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="progress-container" id="progress-container">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+
+  <div class="words-wrapper" id="words-wrapper" onclick="focusInput()">
+    <div id="caret"></div>
+    <div class="words-box" id="words-container"></div>
+  </div>
+
+  <input type="text" id="input-field" autocomplete="off" capitalize="off" spellcheck="false">
+
+  <div class="tab-btn-wrapper">
+    <button class="tab-btn" onclick="resetTest()">
+      <span>Tab</span> ↺ Neustart
+    </button>
+  </div>
+
+  <div class="tacho-container" id="tacho-box">
+    <canvas id="tachoChart"></canvas>
+  </div>
+
+  <div class="result-screen" id="result-screen">
+    <div class="result-header">
+      <div class="big-stat" id="stat-time-box" style="display: none;">
+        <span class="label">zeit</span>
+        <span class="value" id="final-time">0s</span>
+      </div>
+      <div class="big-stat">
+        <span class="label">wpm</span>
+        <span class="value" id="final-wpm">0</span>
+      </div>
+      <div class="big-stat">
+        <span class="label">acc</span>
+        <span class="value" id="final-acc">100%</span>
+      </div>
+    </div>
+
+    <div class="result-chart-box" id="result-chart-box">
+      <canvas id="resultChart"></canvas>
+    </div>
+
+    <div class="save-form" id="save-score-form">
+      <input type="text" id="player-tag" placeholder="dein @gamertag / insta" maxlength="20">
+      <button onclick="saveScore()">Speichern</button>
+      <button onclick="resetTest()" style="background: var(--sub-alt-color); color: var(--text-active);">Nochmals (Tab)</button>
+    </div>
+  </div>
+
+  <div class="leaderboard-box" id="main-leaderboard">
+    <h3>Leaderboard</h3>
+    <table class="leaderboard-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>WPM</th>
+          <th>Genauigkeit</th>
+          <th>Zeit</th>
+          <th>Modus</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboard-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // SUPABASE ANBINDUNG (Deine Schlüssel hier eintragen!)
+  const SUPABASE_URL = 'https://xyesvdbqamahcadmypuy.supabase.co/rest/v1/';
+  const SUPABASE_KEY = 'sb_publishable_-6MpWZIzRyI_-cz62SD2cw_qieSmi5m';
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const wordLists = {
+    ch: [
+      "sali", "zäme", "morge", "buurebrot", "gipfeli", 
+      "poschte", "schaffe", "brätle", "chuchi", "fleisch", "trotzdem", 
+      "chli", "vill", "nüt", "öppis", "ässe", "trinke", "luut", "schön", "güetzi", 
+      "füürwehr", "velofahre", "schtund", "wäge", "dänk", "oder", "mol", "sicher", 
+      "höckle", "störig", "gmüetlich", "chrampf", "täschli", "luutsprecher", "seckli",
+      "chugli", "schnäll", "langsam", "chalt", "warm", "füücht", "öpper", "niemer"
+    ],
+    de: [
+      "hallo", "zusammen", "guten", "morgen", "küchenschrank", "brot", "croissant", 
+      "einkaufen", "arbeiten", "grillieren", "küche", "fleisch", "käsekuchen", "trotzdem", 
+      "klein", "viel", "nichts", "etwas", "essen", "trinken", "laut", "schön", "kekse", 
+      "feuerwehr", "fahrrad", "stunde", "wegen", "denke", "oder", "doch", "sicher", 
+      "sitzen", "störung", "gemütlich", "aufwand", "tasche", "lautsprecher", "tüte",
+      "kugel", "schnell", "langsam", "kalt", "warm", "feucht", "jemand", "niemand"
+    ]
+  };
+
+  let currentLang = 'ch';
+  let selectedDuration = 30;
+  let words = [];
+  let currentWordIndex = 0;
+  let correctLetters = 0;
+  let totalTyped = 0;
+  let timeLeft = 30;
+  let timer = null;
+  let speechLoop = null;
+  let isTesting = false;
+
+  let startTime = 0;
+  let elapsedTimeInSeconds = 0;
+
+  let wpmHistory = [];
+  let timeLabels = [];
+  let tachoChartInstance = null;
+  let resultChartInstance = null;
+
+  const wordsWrapper = document.getElementById('words-wrapper');
+  const wordsContainer = document.getElementById('words-container');
+  const inputField = document.getElementById('input-field');
+  const progressBar = document.getElementById('progress-bar');
+  const caret = document.getElementById('caret');
+  const speechCheckbox = document.getElementById('speech-enable');
+  const resultScreen = document.getElementById('result-screen');
+  const tachoBox = document.getElementById('tacho-box');
+
+  const synth = window.speechSynthesis;
+
+  function speakWord(text) {
+    if (!speechCheckbox.checked || !('speechSynthesis' in window)) return;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'de-CH';
+    utterance.rate = 1.15;
+    synth.speak(utterance);
+  }
+
+  function setLanguage(lang) {
+    currentLang = lang;
+    document.getElementById('btn-ch').classList.toggle('active', lang === 'ch');
+    document.getElementById('btn-de').classList.toggle('active', lang === 'de');
+    document.getElementById('btn-single').classList.toggle('active', lang === 'single');
+    
+    const timeGroup = document.getElementById('time-group');
+    const timeDivider = document.getElementById('time-divider');
+    if (lang === 'single') {
+      timeGroup.style.display = 'none';
+      timeDivider.style.display = 'none';
+    } else {
+      timeGroup.style.display = 'flex';
+      timeDivider.style.display = 'block';
+    }
+
+    resetTest();
+  }
+
+  function setTimeMode(duration) {
+    selectedDuration = duration;
+    [30, 60, 90].forEach(d => {
+      document.getElementById(`btn-time-${d}`)?.classList.toggle('active', d === duration);
+    });
+    resetTest();
+  }
+
+  function shuffle(array) {
+    return array.sort(() => Math.random() - 0.5);
+  }
+
+  function initWords() {
+    if (currentLang === 'single') {
+      words = ["chäschüechli", "im", "chuchichäschtli"];
+      wordsContainer.classList.add('is-centered');
+    } else {
+      wordsContainer.classList.remove('is-centered');
+      const count = selectedDuration * 4;
+      if (currentLang === 'ch') {
+        words = ["chäschüechli", "im", "chuchichäschtli"];
+      } else {
+        words = [];
+      }
+      while (words.length < count) {
+        words = words.concat(shuffle([...wordLists[currentLang]]));
+      }
+    }
+    
+    wordsContainer.innerHTML = '';
+    
+    words.forEach((wordText) => {
+      const wordDiv = document.createElement('div');
+      wordDiv.className = 'word';
+      
+      wordText.split('').forEach((char) => {
+        const letterSpan = document.createElement('span');
+        letterSpan.className = 'letter';
+        letterSpan.innerText = char;
+        wordDiv.appendChild(letterSpan);
+      });
+      
+      wordsContainer.appendChild(wordDiv);
+    });
+
+    setTimeout(updateCaretPosition, 10);
+  }
+
+  function focusInput() {
+    inputField.focus();
+    caret.style.display = 'block';
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      resetTest();
+      return;
+    }
+    focusInput();
+  });
+
+  inputField.addEventListener('input', () => {
+    if (!isTesting && inputField.value.length > 0) {
+      startTimer();
+    }
+
+    const currentWordEl = wordsContainer.children[currentWordIndex];
+    if (!currentWordEl) return;
+
+    const letters = currentWordEl.querySelectorAll('.letter');
+    const typedValue = inputField.value;
+
+    letters.forEach(l => l.classList.remove('correct', 'incorrect'));
+
+    let i = 0;
+    for (i = 0; i < typedValue.length; i++) {
+      if (i < letters.length) {
+        if (typedValue[i] === letters[i].innerText) {
+          letters[i].classList.add('correct');
+        } else {
+          letters[i].classList.add('incorrect');
+        }
+      }
+    }
+
+    updateCaretPosition();
+
+    const isSingleModeDone = (currentLang === 'single' && currentWordIndex === words.length - 1 && typedValue === words[words.length - 1]);
+
+    if (typedValue.endsWith(' ') || isSingleModeDone) {
+      const wordText = words[currentWordIndex];
+      const cleanTyped = typedValue.trim();
+      
+      totalTyped += wordText.length + (currentLang === 'single' && isSingleModeDone ? 0 : 1);
+      
+      for (let j = 0; j < Math.min(cleanTyped.length, wordText.length); j++) {
+        if (cleanTyped[j] === wordText[j]) correctLetters++;
+      }
+
+      currentWordIndex++;
+      inputField.value = '';
+      
+      if (isSingleModeDone) {
+        finishTest();
+        return;
+      }
+
+      if (currentWordIndex < wordsContainer.children.length) {
+        speakWord(words[currentWordIndex]);
+      }
+
+      updateCaretPosition();
+    }
+  });
+
+  function updateCaretPosition() {
+    const currentWordEl = wordsContainer.children[currentWordIndex];
+    if (!currentWordEl) return;
+
+    const letters = currentWordEl.querySelectorAll('.letter');
+    const typedLength = inputField.value.length;
+
+    let targetEl = letters[typedLength];
+    
+    if (targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const parentRect = wordsWrapper.getBoundingClientRect();
+      caret.style.left = `${rect.left - parentRect.left}px`;
+      caret.style.top = `${rect.top - parentRect.top + 3}px`;
+    } else if (letters.length > 0) {
+      const lastLetter = letters[letters.length - 1];
+      const rect = lastLetter.getBoundingClientRect();
+      const parentRect = wordsWrapper.getBoundingClientRect();
+      caret.style.left = `${rect.right - parentRect.left}px`;
+      caret.style.top = `${rect.top - parentRect.top + 3}px`;
+    }
+
+    const wordTop = currentWordEl.offsetTop;
+    if (wordTop - wordsWrapper.scrollTop > 80) {
+      wordsWrapper.scrollTo({
+        top: wordTop - 10,
+        behavior: 'smooth'
+      });
+    }
+  }
+
+  function startTimer() {
+    isTesting = true;
+    wpmHistory = [];
+    timeLabels = [];
+    startTime = Date.now();
+
+    document.body.classList.add('is-typing');
+    speakWord(words[currentWordIndex]);
+
+    if (currentLang !== 'single') {
+      timer = setInterval(() => {
+        timeLeft--;
+        
+        const progressPercent = (timeLeft / selectedDuration) * 100;
+        progressBar.style.width = `${progressPercent}%`;
+
+        const currentWpm = calculateCurrentWPM();
+        wpmHistory.push(currentWpm);
+        timeLabels.push(`${selectedDuration - timeLeft}s`);
+
+        if (tachoChartInstance) {
+          tachoChartInstance.update('none');
+        }
+
+        if (timeLeft <= 0) {
+          finishTest();
+        }
+      }, 1000);
+
+      speechLoop = setInterval(() => {
+        if (isTesting && currentWordIndex < words.length) {
+          speakWord(words[currentWordIndex]);
+        }
+      }, 1000);
+    }
+  }
+
+  function calculateCurrentWPM() {
+    let timePassed = selectedDuration - timeLeft;
+    if (currentLang === 'single') {
+      timePassed = elapsedTimeInSeconds;
+    }
+    if (timePassed <= 0) return 0;
+    const wpm = Math.round((correctLetters / 5) / (timePassed / 60));
+    return Math.max(0, wpm);
+  }
+
+  function finishTest() {
+    clearInterval(timer);
+    clearInterval(speechLoop);
+    isTesting = false;
+    inputField.disabled = true;
+    document.body.classList.remove('is-typing');
+    caret.style.display = 'none';
+
+    if (currentLang === 'single') {
+      elapsedTimeInSeconds = (Date.now() - startTime) / 1000;
+    }
+
+    speakWord("Test beendet");
+
+    const finalWpm = calculateCurrentWPM();
+    const finalAcc = totalTyped > 0 ? Math.round((correctLetters / totalTyped) * 100) : 100;
+
+    document.getElementById('final-wpm').innerText = finalWpm;
+    document.getElementById('final-acc').innerText = `${finalAcc}%`;
+
+    const statTimeBox = document.getElementById('stat-time-box');
+    const resultChartBox = document.getElementById('result-chart-box');
+
+    if (currentLang === 'single') {
+      document.getElementById('final-time').innerText = `${elapsedTimeInSeconds.toFixed(2)}s`;
+      statTimeBox.style.display = 'flex';
+      resultChartBox.style.display = 'none';
+      tachoBox.style.display = 'none';
+    } else {
+      statTimeBox.style.display = 'none';
+      resultChartBox.style.display = 'block';
+      tachoBox.style.display = 'none';
+      renderResultChart();
+    }
+
+    wordsWrapper.style.display = 'none';
+    resultScreen.style.display = 'flex';
+  }
+
+  function initTachoChart() {
+    if (currentLang === 'single') return;
+
+    const ctx = document.getElementById('tachoChart').getContext('2d');
+    if (tachoChartInstance) tachoChartInstance.destroy();
+
+    tachoChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: timeLabels,
+        datasets: [{
+          data: wpmHistory,
+          borderColor: '#45b5aa',
+          borderWidth: 2,
+          fill: false,
+          tension: 0.4,
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        scales: {
+          x: { display: false },
+          y: { display: false, min: 0 }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  function renderResultChart() {
+    const ctx = document.getElementById('resultChart').getContext('2d');
+    if (resultChartInstance) resultChartInstance.destroy();
+
+    resultChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: timeLabels,
+        datasets: [{
+          label: 'wpm',
+          data: wpmHistory,
+          borderColor: '#45b5aa',
+          backgroundColor: 'rgba(69, 181, 170, 0.15)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 3,
+          pointBackgroundColor: '#45b5aa'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { color: '#1d2122' }, ticks: { color: '#4c5255' } },
+          y: { beginAtZero: true, grid: { color: '#1d2122' }, ticks: { color: '#4c5255' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // BOT-SCHUTZ & SUPABASE DATING
+  async function saveScore() {
+    const playerInput = document.getElementById('player-tag');
+    const tag = playerInput.value.trim() || "anonym";
+    const finalWpm = parseInt(document.getElementById('final-wpm').innerText);
+    const finalAcc = document.getElementById('final-acc').innerText;
+
+    // BOT-SCHUTZ: Unmögliche Werte sperren
+    if (finalWpm > 250) {
+      alert("Ungültiges Ergebnis (Bot-Schutz).");
+      return;
+    }
+
+    let displayDuration = `${selectedDuration}s`;
+    let displayLang = currentLang.toUpperCase();
+
+    if (currentLang === 'single') {
+      displayDuration = `${elapsedTimeInSeconds.toFixed(2)}s`;
+      displayLang = 'CHUCHICHÄSCHTLI';
+    }
+
+    // Speichern in Supabase
+    const { error } = await db.from('highscores').insert([{
+      tag: tag,
+      wpm: finalWpm,
+      acc: finalAcc,
+      duration: displayDuration,
+      lang: displayLang
+    }]);
+
+    if (error) {
+      console.error("Fehler beim Speichern:", error);
+      alert("Fehler beim Speichern des Scores!");
+    } else {
+      resetTest();
+    }
+  }
+
+  async function renderLeaderboard() {
+    const tbody = document.getElementById('leaderboard-body');
+    
+    // Daten live aus Supabase holen (Top 10)
+    const { data: leaderboard, error } = await db
+      .from('highscores')
+      .select('*')
+      .order('wpm', { ascending: false })
+      .limit(10);
+
+    tbody.innerHTML = '';
+
+    if (error || !leaderboard || leaderboard.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--sub-color);">Noch keine Scores vorhanden.</td></tr>`;
+      return;
+    }
+
+    leaderboard.forEach((entry, index) => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${index + 1}</td>
+        <td class="tag-highlight">${escapeHtml(entry.tag)}</td>
+        <td><strong>${entry.wpm}</strong></td>
+        <td>${entry.acc}</td>
+        <td>${entry.duration || '30s'}</td>
+        <td>${entry.lang}</td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  function escapeHtml(string) {
+    return String(string).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+  }
+
+  function resetTest() {
+    clearInterval(timer);
+    clearInterval(speechLoop);
+    synth.cancel();
+    
+    isTesting = false;
+    timeLeft = selectedDuration;
+    currentWordIndex = 0;
+    correctLetters = 0;
+    totalTyped = 0;
+    elapsedTimeInSeconds = 0;
+    
+    progressBar.style.width = '100%';
+    document.body.classList.remove('is-typing');
+    
+    resultScreen.style.display = 'none';
+    wordsWrapper.style.display = 'block';
+    
+    if (currentLang !== 'single') {
+      tachoBox.style.display = 'block';
+    } else {
+      tachoBox.style.display = 'none';
+    }
+
+    inputField.disabled = false;
+    inputField.value = '';
+    wordsWrapper.scrollTop = 0;
+    
+    wpmHistory = [];
+    timeLabels = [];
+    
+    initWords();
+    initTachoChart();
+    renderLeaderboard();
+    focusInput();
+  }
+
+  resetTest();
+</script>
+
+</body>
+</html>
